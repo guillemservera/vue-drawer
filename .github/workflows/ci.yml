@@ -32,3 +32,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run ci
+      - name: TEMP compare published 0.3.0 types with this build
+        if: matrix.node-version == 24
+        run: |
+          mkdir "$RUNNER_TEMP/published" && npm pack @guillemservera/vue-drawer@0.3.0 --pack-destination "$RUNNER_TEMP/published" >/dev/null
+          tar -xzf "$RUNNER_TEMP/published/"*.tgz -C "$RUNNER_TEMP/published"
+          diff -u "$RUNNER_TEMP/published/package/dist/index.d.ts" dist/index.d.ts || true
+          diff -q "$RUNNER_TEMP/published/package/dist/index.js" dist/index.js || true
+          diff -q "$RUNNER_TEMP/published/package/dist/style.css" dist/style.css || true
