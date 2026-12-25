@@ -2,9 +2,6 @@ packages:
   - "."
   - "playground"
 
-onlyBuiltDependencies:
-  - esbuild
-
 # Security fixes for dev-only transitive dependencies whose parents still pin a vulnerable range:
 # glob 13 (js-beautify), minimatch 10 (editorconfig), semver 7 below 7.8.6 (api-extractor).
 # Drop each entry once no parent resolves the old range.

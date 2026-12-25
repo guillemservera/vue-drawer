@@ -8,6 +8,7 @@ import DrawerOverlay from '../src/components/DrawerOverlay.vue'
 import { useDrawerRootContext } from '../src/utils/drawerContext'
 import DrawerRoot from '../src/components/DrawerRoot.vue'
 import DrawerRootNested from '../src/components/DrawerRootNested.vue'
+import { getAppliedStyle } from './appliedStyle'
 
 vi.mock('../src/composables/useDrawerScrollLock', () => ({
 	useDrawerScrollLock: () => undefined,
@@ -235,13 +236,13 @@ describe('DrawerRootNested', () => {
 		const content = parentProbe.root.contentElement.value!
 
 		expect(content.style.transform).toContain('scale(')
-		expect(content.style.transform).toContain('translate(0, -16px)')
+		expect(content.style.transform).toContain('translate(0px, -16px)')
 		expect(content.classList.contains('drawer-content--nested-parent')).toBe(true)
 
 		;(wrapper.vm as unknown as { childOpen: boolean }).childOpen = false
 		await nextTick()
 
-		expect(content.style.transform).toBe('translate(0, 0px)')
+		expect(content.style.transform).toBe(getAppliedStyle('transform', 'translate(0, 0px)'))
 		expect(content.classList.contains('drawer-content--nested-parent')).toBe(false)
 
 		wrapper.unmount()
@@ -268,16 +269,16 @@ describe('DrawerRootNested', () => {
 		parentProbe.root.onNestedDrag(0.5)
 
 		expect(content.style.transition).toBe('none')
-		expect(content.style.transform).toContain('translate(0, -8px)')
+		expect(content.style.transform).toContain('translate(0px, -8px)')
 
 		parentProbe.root.onNestedRelease(true)
 
-		expect(content.style.transform).toContain('translate(0, -16px)')
+		expect(content.style.transform).toContain('translate(0px, -16px)')
 
 		parentProbe.root.onNestedDrag(0.5)
 		parentProbe.root.onNestedRelease(false)
 
-		expect(content.style.transform).toBe('translate(0, 0px)')
+		expect(content.style.transform).toBe(getAppliedStyle('transform', 'translate(0, 0px)'))
 
 		wrapper.unmount()
 	})

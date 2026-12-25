@@ -9,12 +9,12 @@
   },
   "dependencies": {
     "@guillemservera/vue-drawer": "workspace:*",
-    "vue": "^3.5.47"
+    "vue": "^3.5.48"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "^5.2.4",
+    "@vitejs/plugin-vue": "^6.1.2",
     "typescript": "^5.9.3",
-    "vite": "^6.4.6",
+    "vite": "^8.4.4",
     "vue-tsc": "^3.4.3"
   }
 }
