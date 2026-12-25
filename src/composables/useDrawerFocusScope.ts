@@ -32,7 +32,7 @@ export function useDrawerFocusScope(options: UseDrawerFocusScopeOptions) {
 		onCloseAutoFocus,
 	} = options
 	let previouslyFocusedElement: HTMLElement | null = null
-	let lastFocusedElement: HTMLElement | null = null
+	let lastFocusedElement: HTMLElement | SVGElement | null = null
 	let mutationObserver: MutationObserver | null = null
 	let isRestoringFocus = false
 	let pendingFocusRestore = false
@@ -43,7 +43,7 @@ export function useDrawerFocusScope(options: UseDrawerFocusScopeOptions) {
 		previouslyFocusedElement = activeElement instanceof HTMLElement ? activeElement : null
 	}
 
-	function focusElement(element: HTMLElement | null, suppressFocusRing = false) {
+	function focusElement(element: HTMLElement | SVGElement | null, suppressFocusRing = false) {
 		if (!element) return
 		if (document.activeElement === element) {
 			if (suppressFocusRing) focusWithDrawerMarker(element)
@@ -56,6 +56,10 @@ export function useDrawerFocusScope(options: UseDrawerFocusScopeOptions) {
 		queueMicrotask(() => {
 			isRestoringFocus = false
 		})
+	}
+
+	function isFocusableInside(container: HTMLElement, target: EventTarget | null): target is HTMLElement | SVGElement {
+		return (target instanceof HTMLElement || target instanceof SVGElement) && container.contains(target)
 	}
 
 	function getFocusableCandidates(container: HTMLElement) {
@@ -88,7 +92,7 @@ export function useDrawerFocusScope(options: UseDrawerFocusScopeOptions) {
 			pendingFocusRestore = false
 			if (!enabled.value) return
 			const activeElement = document.activeElement
-			if (activeElement instanceof HTMLElement && container.contains(activeElement)) return
+			if (isFocusableInside(container, activeElement)) return
 			if (isElementInsideDrawerBranch(activeElement)) return
 
 			focusLastKnownOrFirst(container)
@@ -101,7 +105,7 @@ export function useDrawerFocusScope(options: UseDrawerFocusScopeOptions) {
 		function handleFocusIn(event: FocusEvent) {
 			if (!enabled.value) return
 			const target = event.target
-			if (target instanceof HTMLElement && container.contains(target)) {
+			if (isFocusableInside(container, target)) {
 				lastFocusedElement = target
 				return
 			}
@@ -114,7 +118,7 @@ export function useDrawerFocusScope(options: UseDrawerFocusScopeOptions) {
 			if (!enabled.value) return
 			const relatedTarget = event.relatedTarget
 			if (relatedTarget === null) return
-			if (relatedTarget instanceof HTMLElement && container.contains(relatedTarget)) return
+			if (isFocusableInside(container, relatedTarget)) return
 			if (isElementInsideDrawerBranch(relatedTarget)) return
 
 			requestFocusInside(container)

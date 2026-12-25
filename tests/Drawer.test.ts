@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import DrawerHandle from '../src/components/DrawerHandle.vue'
 import DrawerOverlay from '../src/components/DrawerOverlay.vue'
@@ -14,10 +14,11 @@ vi.mock('../src/composables/useDrawerScrollLock', () => ({
 	useDrawerScrollLock: () => undefined,
 }))
 
-function createPointerEvent(type: string, pointerId: number, pageY: number) {
+function createPointerEvent(type: string, pointerId: number, pageY: number, pointerType = 'mouse') {
 	const event = new PointerEvent(type, {
 		bubbles: true,
 		cancelable: true,
+		composed: true,
 		clientX: 0,
 		clientY: pageY,
 	})
@@ -33,7 +34,7 @@ function createPointerEvent(type: string, pointerId: number, pageY: number) {
 		},
 		pointerType: {
 			configurable: true,
-			value: 'mouse',
+			value: pointerType,
 		},
 	})
 
@@ -184,5 +185,147 @@ describe('Drawer', () => {
 
 		wrapper.unmount()
 		vi.useRealTimers()
+	})
+})
+
+const PressTargetsHarness = defineComponent({
+	components: {
+		DrawerContent,
+		DrawerRoot,
+	},
+	setup() {
+		return {
+			open: ref(true),
+			presses: ref(0),
+		}
+	},
+	template: `
+		<DrawerRoot v-model:open="open">
+			<DrawerContent aria-label="Press targets">
+				<button type="button" @click="presses += 1"><svg><path d="M0 0h8v8H0z" /></svg></button>
+				<div data-drawer-no-drag><svg data-no-drag-icon /></div>
+				<div data-scroller><svg data-scrolled-icon /></div>
+				<div data-shadow-host />
+			</DrawerContent>
+		</DrawerRoot>
+	`,
+})
+
+describe('presses and drags that start on something other than an HTML element', () => {
+	// jsdom has no pointer capture. As in Chromium, the events of a captured pointer go to the capturing element, and so
+	// does the click that ends a mouse press; the click that ends a tap goes to the element under the finger, and a touch
+	// drag ends without one.
+	let capturing: Element | null = null
+
+	beforeEach(() => {
+		vi.useFakeTimers()
+		capturing = null
+		Object.assign(Element.prototype, {
+			setPointerCapture(this: Element) {
+				capturing = this
+			},
+			hasPointerCapture(this: Element) {
+				return capturing === this
+			},
+			releasePointerCapture() {
+				capturing = null
+			},
+		})
+	})
+
+	afterEach(() => {
+		for (const method of ['setPointerCapture', 'hasPointerCapture', 'releasePointerCapture']) {
+			Reflect.deleteProperty(Element.prototype, method)
+		}
+		clearDrawerDismissableLayersForTest()
+		clearEscapeLayersForTest()
+		vi.useRealTimers()
+	})
+
+	async function mountPressTargets() {
+		const wrapper = mount(PressTargetsHarness, { attachTo: document.body })
+		await nextTick()
+		// A drawer ignores drags for a moment after it opens.
+		vi.advanceTimersByTime(600)
+		return { wrapper, state: wrapper.vm as unknown as { open: boolean, presses: number } }
+	}
+
+	function usePointer(under: Element, pointerType: string, distances: number[] = []) {
+		under.dispatchEvent(createPointerEvent('pointerdown', 1, 0, pointerType))
+		for (const distance of distances) {
+			(capturing ?? under).dispatchEvent(createPointerEvent('pointermove', 1, distance, pointerType))
+		}
+
+		const releasedOn = capturing ?? under
+		releasedOn.dispatchEvent(createPointerEvent('pointerup', 1, distances.at(-1) ?? 0, pointerType))
+		if (pointerType === 'touch' && distances.length > 0) return
+		const clicked = pointerType === 'touch' ? under : releasedOn
+		clicked.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true }))
+	}
+
+	it.each([
+		['svg', 'mouse'],
+		['path', 'mouse'],
+		['svg', 'touch'],
+		['path', 'touch'],
+	])('clicks a button pressed on its icon (%s, %s)', async (selector, pointerType) => {
+		const { wrapper, state } = await mountPressTargets()
+
+		usePointer(wrapper.get(`button ${selector}`).element, pointerType)
+
+		expect(state.presses).toBe(1)
+		expect(state.open).toBe(true)
+
+		wrapper.unmount()
+	})
+
+	it.each(['mouse', 'touch'])('drags the drawer closed from the icon of a button (%s)', async (pointerType) => {
+		const { wrapper, state } = await mountPressTargets()
+
+		usePointer(wrapper.get('button path').element, pointerType, [20, 80, 180])
+
+		expect(state.open).toBe(false)
+
+		wrapper.unmount()
+	})
+
+	it('does not drag from an icon inside a no-drag zone', async () => {
+		const { wrapper, state } = await mountPressTargets()
+
+		usePointer(wrapper.get('[data-no-drag-icon]').element, 'mouse', [20, 80, 180])
+
+		expect(state.open).toBe(true)
+
+		wrapper.unmount()
+	})
+
+	it('does not drag from an icon inside a scrolled list', async () => {
+		const { wrapper, state } = await mountPressTargets()
+		const scroller = wrapper.get('[data-scroller]').element
+		Object.defineProperties(scroller, {
+			clientHeight: { configurable: true, value: 100 },
+			scrollHeight: { configurable: true, value: 400 },
+		})
+		scroller.scrollTop = 40
+
+		usePointer(wrapper.get('[data-scrolled-icon]').element, 'mouse', [20, 80, 180])
+
+		expect(state.open).toBe(true)
+
+		wrapper.unmount()
+	})
+
+	it('clicks a button pressed inside a shadow root', async () => {
+		const { wrapper } = await mountPressTargets()
+		const button = document.createElement('button')
+		const onClick = vi.fn()
+		button.addEventListener('click', onClick)
+		wrapper.get('[data-shadow-host]').element.attachShadow({ mode: 'open' }).append(button)
+
+		usePointer(button, 'mouse')
+
+		expect(onClick).toHaveBeenCalledOnce()
+
+		wrapper.unmount()
 	})
 })

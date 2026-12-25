@@ -87,7 +87,7 @@ export function useDrawerGesture(options: UseDrawerGestureOptions) {
 	const pointerId = ref<number | null>(null)
 	const pointerTarget = ref<EventTarget | null>(null)
 	const lastPointerEvent = ref<PointerEvent | null>(null)
-	const pointerCaptureElement = ref<HTMLElement | null>(null)
+	const pointerCaptureElement = ref<Element | null>(null)
 	const pointerStartPosition = ref<{ x: number, y: number } | null>(null)
 	const pointerStart = ref(0)
 	const pointerStartTime = ref(0)
@@ -122,7 +122,7 @@ export function useDrawerGesture(options: UseDrawerGestureOptions) {
 		removeWindowGestureListeners.value = null
 	}
 
-	function releaseCapturedPointer(captureElement: HTMLElement | null, capturedPointerId: number | null) {
+	function releaseCapturedPointer(captureElement: Element | null, capturedPointerId: number | null) {
 		if (capturedPointerId === null || !captureElement?.hasPointerCapture?.(capturedPointerId)) return
 
 		try {
@@ -266,7 +266,7 @@ export function useDrawerGesture(options: UseDrawerGestureOptions) {
 		// shouldAllowDrag (a drag only starts when the scroll body is at the top).
 		// Blanket-blocking every interactive element was the regression that killed
 		// drag-to-dismiss on drawers with a scrollable body.
-		if (!(target instanceof HTMLElement)) return false
+		if (!(target instanceof Element)) return false
 		if (target.tagName === 'SELECT') return true
 		return Boolean(target.closest('[data-drawer-no-drag], [data-vaul-no-drag]'))
 	}
@@ -307,7 +307,7 @@ export function useDrawerGesture(options: UseDrawerGestureOptions) {
 			}
 		}
 
-		let element = target instanceof HTMLElement ? target : null
+		let element = target instanceof Element ? target : null
 		const root = contentElement.value
 
 		while (element && root && root.contains(element)) {
@@ -554,8 +554,11 @@ export function useDrawerGesture(options: UseDrawerGestureOptions) {
 		pointerId.value = event.pointerId
 		pointerTarget.value = event.target
 		lastPointerEvent.value = event
-		pointerCaptureElement.value = event.target instanceof HTMLElement
-			? event.target
+		// A mouse click goes to the capturing element, so capture on the exact element pressed: an icon is an SVG
+		// element, not an HTML one, and the target of a press inside a shadow root is only its host.
+		const pressedElement = event.composedPath()[0]
+		pointerCaptureElement.value = pressedElement instanceof Element
+			? pressedElement
 			: contentElement.value
 		pointerStartPosition.value = getPointerPagePosition(event)
 		pointerStart.value = getAxisDistance(event, direction.value)
