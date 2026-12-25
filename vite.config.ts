@@ -21,7 +21,8 @@ export default defineConfig(({ command }) => ({
     }),
   ],
   build: {
-    minify: 'esbuild',
+    // Vite 6's default, which 0.3.0 was built for. Later majors raise the default and would drop older browsers.
+    target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
     lib: {
       entry: resolve(__dirname, 'src/index.ts'),
       fileName: 'index',
@@ -29,11 +30,8 @@ export default defineConfig(({ command }) => ({
       formats: ['es'],
     },
     reportCompressedSize: true,
-    rollupOptions: {
+    rolldownOptions: {
       external: ['vue'],
-      output: {
-        compact: true,
-      },
     },
   },
   css: {

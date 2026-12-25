@@ -3,6 +3,7 @@ import { defineComponent, nextTick, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getClosedTransform, getTranslateStyles } from '../src/utils/drawerConstants'
 import { useDrawerGesture } from '../src/composables/useDrawerGesture'
+import { getAppliedStyle } from './appliedStyle'
 
 const {
 	clearTransitionCallbacks,
@@ -185,7 +186,7 @@ describe('useDrawerGesture', () => {
 		exposed.gesture.handlePointerDown(createPointerEvent('pointerdown', exposed.content, 1, 0))
 		exposed.gesture.handlePointerMove(createPointerEvent('pointermove', exposed.content, 1, 40))
 		exposed.gesture.handlePointerMove(createPointerEvent('pointermove', exposed.content, 1, -40))
-		expect(exposed.content.style.transform).toContain('translate(0, -')
+		expect(exposed.content.style.transform).toContain('translate(0px, -')
 		exposed.gesture.handlePointerMove(createPointerEvent('pointermove', exposed.content, 1, 140))
 		exposed.gesture.handlePointerUp(createPointerEvent('pointerup', exposed.content, 1, 140))
 
@@ -418,23 +419,23 @@ describe('useDrawerGesture', () => {
 		exposed.gesture.handlePointerMove(createPointerEvent('pointermove', exposed.content, 1, 80))
 
 		expect(exposed.isDragging.value).toBe(true)
-		expect(exposed.content.style.transform).toBe(getTranslateStyles('bottom', 80))
+		expect(exposed.content.style.transform).toBe(getAppliedStyle('transform', getTranslateStyles('bottom', 80)))
 
 		window.dispatchEvent(new Event('scroll'))
 
 		expect(exposed.requestOpenChange).not.toHaveBeenCalled()
 		expect(exposed.isDragging.value).toBe(true)
 		expect(exposed.content.style.transition).toBe('none')
-		expect(exposed.content.style.transform).toBe(getTranslateStyles('bottom', 80))
+		expect(exposed.content.style.transform).toBe(getAppliedStyle('transform', getTranslateStyles('bottom', 80)))
 
 		window.dispatchEvent(new Event('touchend'))
 		await new Promise(resolve => setTimeout(resolve, 0))
 
 		expect(exposed.requestOpenChange).toHaveBeenCalledWith(false)
 		expect(exposed.isDragging.value).toBe(false)
-		expect(exposed.content.style.transition).toBe('transform 420ms ease')
+		expect(exposed.content.style.transition).toBe(getAppliedStyle('transition', 'transform 420ms ease'))
 		expect(exposed.content.style.transform).toBe(getClosedTransform('bottom'))
-		expect(exposed.overlay.style.transition).toBe('opacity 420ms ease')
+		expect(exposed.overlay.style.transition).toBe(getAppliedStyle('transition', 'opacity 420ms ease'))
 		expect(exposed.overlay.style.opacity).toBe('0')
 		expect(exposed.content.style.pointerEvents).toBe('none')
 		expect(exposed.overlay.style.pointerEvents).toBe('none')
@@ -843,11 +844,11 @@ describe('useDrawerGesture', () => {
 		for (const end of ['release', 'cancel'] as const) {
 			exposed.gesture.handlePointerDown(pointer('pointerdown', 0))
 			exposed.gesture.handlePointerMove(pointer('pointermove', -100))
-			expect(exposed.content.style.transform).toBe(getTranslateStyles(direction, 0))
+			expect(exposed.content.style.transform).toBe(getAppliedStyle('transform', getTranslateStyles(direction, 0)))
 			exposed.gesture.handlePointerMove(pointer('pointermove', 40))
-			expect(exposed.content.style.transform).toBe(getTranslateStyles(direction, 40))
+			expect(exposed.content.style.transform).toBe(getAppliedStyle('transform', getTranslateStyles(direction, 40)))
 			exposed.gesture.handlePointerMove(pointer('pointermove', -100))
-			expect(exposed.content.style.transform).toBe(getTranslateStyles(direction, 0))
+			expect(exposed.content.style.transform).toBe(getAppliedStyle('transform', getTranslateStyles(direction, 0)))
 			if (end === 'release') exposed.gesture.handlePointerUp(pointer('pointerup', -100))
 			else exposed.gesture.handlePointerCancel(pointer('pointercancel', -100))
 			expect(exposed.open.value).toBe(true)
