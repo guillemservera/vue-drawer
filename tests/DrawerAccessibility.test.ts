@@ -632,6 +632,34 @@ describe('Drawer accessibility primitives', () => {
 		outside.remove()
 	})
 
+	it('keeps focus on a focusable svg inside modal content', async () => {
+		const Harness = defineComponent({
+			components: {
+				DrawerContent,
+				DrawerRoot,
+			},
+			template: `
+				<DrawerRoot default-open>
+					<DrawerContent aria-label="Focus drawer">
+						<button type="button">First</button>
+						<svg tabindex="0" />
+					</DrawerContent>
+				</DrawerRoot>
+			`,
+		})
+		const wrapper = mount(Harness, { attachTo: document.body })
+		await nextTick()
+
+		wrapper.get('button').element.focus()
+		const chart = wrapper.get<SVGSVGElement>('svg').element
+		chart.focus()
+		await nextTick()
+
+		expect(document.activeElement).toBe(chart)
+
+		wrapper.unmount()
+	})
+
 	it('warns in dev when content opens without an accessible name', async () => {
 		const Harness = defineComponent({
 			components: {

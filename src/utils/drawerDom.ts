@@ -1,7 +1,7 @@
 export const DRAWER_RECENT_OPEN_WINDOW_MS = 500
 const DRAWER_TRANSITION_FALLBACK_BUFFER_MS = 60
 
-export function focusWithDrawerMarker(element: HTMLElement): boolean {
+export function focusWithDrawerMarker(element: HTMLElement | SVGElement): boolean {
 	element.setAttribute('data-drawer-return-focus', 'true')
 	element.focus({ preventScroll: true })
 	if (document.activeElement !== element) {
